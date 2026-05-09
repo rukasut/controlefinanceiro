@@ -145,19 +145,6 @@ tr:hover td{background:#222118}
 .spin-sm{width:18px;height:18px;border-width:2px}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-/* AI */
-.ai-panel{background:#1a1916;border:1px solid rgba(155,127,224,.3);border-radius:12px;padding:18px;margin-bottom:16px}
-.ai-hd{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.ai-icon{width:34px;height:34px;border-radius:50%;background:rgba(155,127,224,.2);display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
-.ai-title{font-size:14px;font-weight:600;color:#9b7fe0}
-.ai-sub{font-size:11px;color:#6b6453}
-.ai-btns{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
-.ai-preview{display:none;margin-bottom:12px}
-.ai-preview img{width:100%;max-height:180px;object-fit:contain;border-radius:8px;border:1px solid #2e2c26}
-.ai-thinking{display:none;align-items:center;gap:10px;color:#6b6453;font-size:13px;margin-bottom:12px}
-.ai-result{background:#111;border-radius:8px;padding:12px;margin-bottom:12px;font-size:13px;color:#a09880;line-height:1.7;display:none}
-.ai-actions-wrap{display:none;display:none}
-
 /* Profile */
 .profile-pic-wrap{position:relative;width:80px;height:80px;margin:0 auto 16px}
 .profile-pic{width:80px;height:80px;border-radius:50%;background:#222;border:2px solid #2e2c26;display:flex;align-items:center;justify-content:center;font-size:32px;overflow:hidden;cursor:pointer}
@@ -268,26 +255,6 @@ tr:hover td{background:#222118}
     <!-- TRANSAÇÕES -->
     <div id="page-tx" class="page on">
       <div class="ptitle">💸 Transações</div>
-      <!-- AI -->
-      <div class="ai-panel">
-        <div class="ai-hd">
-          <div class="ai-icon">🤖</div>
-          <div><div class="ai-title">Agente IA — Ler Comprovante</div><div class="ai-sub">Envie foto de um comprovante e a IA preenche automaticamente</div></div>
-        </div>
-        <input type="file" id="ai-file-gal" accept="image/*" style="display:none" onchange="handleAiFile(this)"/>
-        <input type="file" id="ai-file-cam" accept="image/*" capture="environment" style="display:none" onchange="handleAiFile(this)"/>
-        <div class="ai-btns" id="ai-btns">
-          <button class="ibtn ibtn-purple" onclick="document.getElementById('ai-file-cam').click()">📸 Tirar Foto</button>
-          <button class="ibtn ibtn-ghost" onclick="document.getElementById('ai-file-gal').click()">🖼️ Galeria / Arquivo</button>
-        </div>
-        <div class="ai-preview" id="ai-preview"><img id="ai-img" src="" alt=""/></div>
-        <div class="ai-thinking" id="ai-thinking"><div class="spin spin-sm"></div><span>Analisando com IA...</span></div>
-        <div class="ai-result" id="ai-result"></div>
-        <div id="ai-actions" style="display:none;margin-top:10px;display:none">
-          <button class="ibtn ibtn-purple" onclick="applyAiResult()">✅ Usar esses dados</button>
-          <button class="ibtn ibtn-ghost" onclick="resetAi()" style="margin-left:8px">🔄 Nova foto</button>
-        </div>
-      </div>
       <!-- FORM -->
       <div class="bcard">
         <div class="bcard-title" id="tx-form-title">➕ Nova Transação</div>
@@ -450,7 +417,7 @@ tr:hover td{background:#222118}
 var SUPABASE_URL='https://bixsaxzdjckaalqatzud.supabase.co';
 var SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJpeHNheHpkamNrYWFscWF0enVkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgyNDAxODYsImV4cCI6MjA5MzgxNjE4Nn0.fPY7mfEX8_seF-__gJu17p2wHcwzY8rJseQ87RQVLzA';
 
-var SB=null,me=null,relTab='conjunto',delId=null,delTable=null,delTx=null,chCat=null,chMen=null,aiParsed=null,editingTxId=null;
+var SB=null,me=null,relTab='conjunto',delId=null,delTable=null,delTx=null,chCat=null,chMen=null,editingTxId=null;
 
 var DEFAULT_CATS=[
   {emoji:'🍔',name:'alimentação'},{emoji:'🏠',name:'moradia'},{emoji:'🚗',name:'transporte'},
@@ -726,87 +693,6 @@ function saveAdminNames(){
   saveLC();updateLabels();toast('Nomes salvos!','ok');
 }
 
-// AI AGENT
-function handleAiFile(inp){
-  var file=inp.files[0];if(!file)return;
-  var r=new FileReader();
-  r.onload=function(e){
-    document.getElementById('ai-img').src=e.target.result;
-    document.getElementById('ai-preview').style.display='block';
-    document.getElementById('ai-btns').style.display='none';
-    document.getElementById('ai-result').style.display='none';
-    document.getElementById('ai-actions').style.display='none';
-    analyzeReceipt(e.target.result);
-  };
-  r.readAsDataURL(file);
-}
-async function analyzeReceipt(dataUrl){
-  document.getElementById('ai-thinking').style.display='flex';
-  var base64=dataUrl.split(',')[1];
-  var mediaType=dataUrl.split(';')[0].split(':')[1];
-  var catNames=cats().map(function(c){return c.name;}).join('|');
-  try{
-    var resp=await fetch('https://api.anthropic.com/v1/messages',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        model:'claude-sonnet-4-20250514',
-        max_tokens:800,
-        messages:[{role:'user',content:[
-          {type:'image',source:{type:'base64',media_type:mediaType,data:base64}},
-          {type:'text',text:'Você é um extrator de dados financeiros. Analise esta imagem de comprovante, recibo, nota fiscal ou extrato bancário. Extraia os dados e responda APENAS com JSON puro sem markdown. Categorias disponíveis: '+catNames+'. JSON: {"descricao":"nome do estabelecimento ou descrição curta","valor":0.00,"data":"YYYY-MM-DD ou null","categoria":"uma das categorias acima","tipo":"despesa ou receita","confianca":"alta|media|baixa","obs":"observação breve ou null"}'}
-        ]}]
-      })
-    });
-    var data=await resp.json();
-    if(data.error){throw new Error(data.error.message||'Erro API');}
-    var text=(data.content&&data.content[0]&&data.content[0].text)||'';
-    var clean=text.replace(/```json|```/g,'').trim();
-    var idx=clean.indexOf('{');if(idx>0)clean=clean.slice(idx);
-    aiParsed=JSON.parse(clean);
-    showAiResult(aiParsed);
-  }catch(e){
-    document.getElementById('ai-thinking').style.display='none';
-    document.getElementById('ai-result').style.display='block';
-    document.getElementById('ai-result').innerHTML='<span style="color:#e05c5c">❌ Não foi possível analisar: '+e.message+'</span>';
-    document.getElementById('ai-actions').style.display='block';
-    aiParsed=null;
-  }
-}
-function showAiResult(p){
-  document.getElementById('ai-thinking').style.display='none';
-  var conf={'alta':'🟢 Alta','media':'🟡 Média','baixa':'🔴 Baixa'};
-  var html='<strong style="color:#9b7fe0">📋 IA identificou:</strong><br><br>';
-  if(p.descricao)html+='📌 <b>Descrição:</b> '+p.descricao+'<br>';
-  if(p.valor)html+='💰 <b>Valor:</b> '+fmtR(p.valor)+'<br>';
-  if(p.data)html+='📅 <b>Data:</b> '+fmtD(p.data)+'<br>';
-  if(p.categoria)html+='🏷️ <b>Categoria:</b> '+cati(p.categoria)+'<br>';
-  html+='📊 <b>Tipo:</b> '+(p.tipo==='receita'?'↑ Receita':'↓ Despesa')+'<br>';
-  html+='📶 <b>Confiança:</b> '+(conf[p.confianca]||p.confianca||'—');
-  if(p.obs)html+='<br>📝 '+p.obs;
-  document.getElementById('ai-result').innerHTML=html;
-  document.getElementById('ai-result').style.display='block';
-  document.getElementById('ai-actions').style.display='block';
-}
-function applyAiResult(){
-  if(!aiParsed)return;
-  if(aiParsed.descricao)document.getElementById('tx-desc').value=aiParsed.descricao;
-  if(aiParsed.valor)document.getElementById('tx-val').value=aiParsed.valor;
-  if(aiParsed.data)document.getElementById('tx-data').value=aiParsed.data;
-  if(aiParsed.tipo)document.getElementById('tx-tipo').value=aiParsed.tipo;
-  if(aiParsed.categoria){var s=document.getElementById('tx-cat');for(var i=0;i<s.options.length;i++){if(s.options[i].value===aiParsed.categoria){s.selectedIndex=i;break;}}}
-  toast('Dados preenchidos! Revise e salve.','ok');
-  document.getElementById('tx-desc').scrollIntoView({behavior:'smooth',block:'center'});
-}
-function resetAi(){
-  aiParsed=null;
-  ['ai-file-gal','ai-file-cam'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
-  document.getElementById('ai-preview').style.display='none';
-  document.getElementById('ai-result').style.display='none';
-  document.getElementById('ai-actions').style.display='none';
-  document.getElementById('ai-thinking').style.display='none';
-  document.getElementById('ai-btns').style.display='flex';
-}
 
 // TRANSACTIONS
 var editingTx=null;
@@ -867,7 +753,7 @@ async function saveTx(){
     toast(n+'x de '+fmtR(vp)+' lançadas!','ok');
   }
   document.getElementById('tx-desc').value='';document.getElementById('tx-val').value='';
-  document.getElementById('tx-parc').value='n';toggleParc();resetAi();loadTx();
+  document.getElementById('tx-parc').value='n';toggleParc();loadTx();
 }
 
 async function loadTx(){
